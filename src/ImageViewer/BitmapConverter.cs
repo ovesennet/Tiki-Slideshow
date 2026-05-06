@@ -1,4 +1,4 @@
-namespace ImageConverter;
+namespace ImageViewer;
 
 public enum ConversionMode
 {

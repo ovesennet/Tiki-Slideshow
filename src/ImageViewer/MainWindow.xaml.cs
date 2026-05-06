@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
-using ImageConverter;
 using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
@@ -173,11 +172,48 @@ public partial class MainWindow : Window
         StorageSizeText.Text = $"{totalKB:F2} kB";
     }
 
+    private byte[] BuildSlideData(SlideshowImage img)
+    {
+        var palette = BitmapConverter.GetPalette16Color();
+        using var ms = new System.IO.MemoryStream();
+        using var writer = new System.IO.BinaryWriter(ms);
+
+        byte imageType = img.ColorCount switch
+        {
+            16 => 1,
+            4 => 2,
+            2 => 3,
+            _ => 1
+        };
+        writer.Write(imageType);
+        writer.Write((byte)img.ColorCount);
+
+        if (img.ColorCount == 16)
+        {
+            for (int c = 0; c < 16; c++)
+            {
+                writer.Write(palette[c].R);
+                writer.Write(palette[c].G);
+                writer.Write(palette[c].B);
+            }
+        }
+
+        writer.Write(img.PackedData);
+        return ms.ToArray();
+    }
+
     private void MakeSlideshowButton_Click(object sender, RoutedEventArgs e)
     {
         if (slideshowImages.Count == 0)
         {
             MessageBox.Show("No images in slideshow. Add some images first.", "No Images", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dskPath = DskPathTextBox.Text;
+        if (string.IsNullOrWhiteSpace(dskPath) || !System.IO.File.Exists(dskPath))
+        {
+            MessageBox.Show("Please select a valid TIKI DSK file first.", "No DSK File", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -191,56 +227,75 @@ public partial class MainWindow : Window
         {
             try
             {
-                var outputFolder = System.IO.Path.Combine(folderDialog.SelectedPath, "output");
+                var outputFolder = folderDialog.SelectedPath;
                 System.IO.Directory.CreateDirectory(outputFolder);
 
-                var palette = BitmapConverter.GetPalette16Color();
+                // Find slides.com relative to DSK file or in known locations
+                string? slidesComPath = FindSlidesCom(dskPath);
+                if (slidesComPath == null)
+                {
+                    MessageBox.Show("Could not find slides.com. Please build it first (run build.ps1).",
+                        "Missing slides.com", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                // Build list of files to add to disk
+                var diskFiles = new System.Collections.Generic.List<DiskFile>();
+                diskFiles.Add(DiskFile.FromPath(slidesComPath));
 
                 for (int i = 0; i < slideshowImages.Count; i++)
                 {
-                    var img = slideshowImages[i];
-                    var fileName = $"slide{i + 1:D3}.bin";
-                    var filePath = System.IO.Path.Combine(outputFolder, fileName);
-
-                    using (var fs = new System.IO.FileStream(filePath, System.IO.FileMode.Create))
-                    using (var writer = new System.IO.BinaryWriter(fs))
-                    {
-                        // Header: Image type (1 byte)
-                        byte imageType = img.ColorCount switch
-                        {
-                            16 => 1,  // 256x256 at 16 colors
-                            4 => 2,   // 512x256 at 4 colors
-                            2 => 3,   // 1024x256 at 2 colors
-                            _ => 1
-                        };
-                        writer.Write(imageType);
-
-                        // Header: Color count (1 byte)
-                        writer.Write((byte)img.ColorCount);
-
-                        // Header: Color palette (only for 16 color mode)
-                        if (img.ColorCount == 16)
-                        {
-                            for (int c = 0; c < 16; c++)
-                            {
-                                writer.Write(palette[c].R);
-                                writer.Write(palette[c].G);
-                                writer.Write(palette[c].B);
-                            }
-                        }
-
-                        // Write packed pixel data
-                        writer.Write(img.PackedData);
-                    }
+                    var slideData = BuildSlideData(slideshowImages[i]);
+                    diskFiles.Add(new DiskFile($"SLIDE{i + 1:D3}", "BIN", slideData));
                 }
 
-                MessageBox.Show($"Slideshow saved successfully!\n\n{slideshowImages.Count} images saved to:\n{outputFolder}", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Create the DSK
+                var outputDskPath = System.IO.Path.Combine(outputFolder, "TIKI Slideshow.dsk");
+                var writer = new CpmDiskWriter();
+                writer.CreateDisk(dskPath, outputDskPath, diskFiles);
+
+                MessageBox.Show(
+                    $"Slideshow created successfully!\n\n{slideshowImages.Count} images written to:\n{outputDskPath}",
+                    "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error saving slideshow: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Error creating slideshow: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+    }
+
+    private string? FindSlidesCom(string dskPath)
+    {
+        // Search relative to DSK file, then up the directory tree
+        var searchDirs = new System.Collections.Generic.List<string>();
+        var dskDir = System.IO.Path.GetDirectoryName(dskPath);
+        if (dskDir != null)
+        {
+            searchDirs.Add(dskDir);
+            var parent = System.IO.Path.GetDirectoryName(dskDir);
+            if (parent != null)
+            {
+                searchDirs.Add(parent);
+                searchDirs.Add(System.IO.Path.Combine(parent, "tiki", "build"));
+            }
+        }
+
+        // Also search relative to the executable
+        var exeDir = AppContext.BaseDirectory;
+        searchDirs.Add(exeDir);
+        // Walk up from bin/Debug/net9.0-windows to project root
+        var projectRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(exeDir, "..", "..", "..", "..", ".."));
+        searchDirs.Add(System.IO.Path.Combine(projectRoot, "tiki", "build"));
+
+        foreach (var dir in searchDirs)
+        {
+            var path = System.IO.Path.Combine(dir, "slides.com");
+            if (System.IO.File.Exists(path))
+                return path;
+        }
+
+        return null;
     }
 
     private void NewSlideshowMenuItem_Click(object sender, RoutedEventArgs e)
@@ -268,5 +323,20 @@ public partial class MainWindow : Window
     private void ExitMenuItem_Click(object sender, RoutedEventArgs e)
     {
         System.Windows.Application.Current.Shutdown();
+    }
+
+    private void SelectDskButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Select TIKI-100 DSK file",
+            Filter = "DSK files (*.dsk)|*.dsk|All files (*.*)|*.*",
+            DefaultExt = ".dsk"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            DskPathTextBox.Text = dialog.FileName;
+        }
     }
 }

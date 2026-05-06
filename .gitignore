@@ -10,6 +10,7 @@ obj/
 ## Build outputs
 output/
 tiki/build/
+build/
 
 ## Disk images (generated)
 dsk/work.dsk

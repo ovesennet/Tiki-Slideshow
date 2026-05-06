@@ -96,4 +96,31 @@ if (Test-Path "$BuildDir\$OutputName.com") {
 }
 
 Write-Host ""
+Write-Host "Done with Z80 build!" -ForegroundColor Green
+
+# === Build Windows App ===
+Write-Host ""
+Write-Host "=== Windows App Build ===" -ForegroundColor Cyan
+Write-Host ""
+
+$slnPath = "$ProjectRoot\src\ImageViewer\ImageViewer.csproj"
+$publishDir = "$ProjectRoot\tiki\build\win"
+
+Write-Host "Publishing ImageViewer..." -ForegroundColor White
+$dotnetCmd = "dotnet publish `"$slnPath`" -c Release -r win-x64 --self-contained true -o `"$publishDir`" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true"
+Write-Host "  $dotnetCmd" -ForegroundColor DarkGray
+
+$dotnetResult = Invoke-Expression "$dotnetCmd 2>&1" | Out-String
+if ($Verbose -or $LASTEXITCODE -ne 0) { Write-Host $dotnetResult }
+
+if (Test-Path "$publishDir\ImageViewer.exe") {
+    $sz = (Get-Item "$publishDir\ImageViewer.exe").Length
+    Write-Host "  OK: ImageViewer.exe ($sz bytes)" -ForegroundColor Green
+} else {
+    Write-Host "  FAILED - ImageViewer.exe not produced" -ForegroundColor Red
+    if (-not $Verbose) { Write-Host $dotnetResult }
+    exit 1
+}
+
+Write-Host ""
 Write-Host "Done!" -ForegroundColor Green

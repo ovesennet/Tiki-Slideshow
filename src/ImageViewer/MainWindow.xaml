@@ -77,6 +77,33 @@
         </Menu>
     
     <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        
+        <!-- DSK File Path -->
+        <Border Grid.Row="0" Background="White" CornerRadius="4" Padding="10" Margin="0,0,0,15">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" Opacity="0.1" BlurRadius="5" ShadowDepth="1"/>
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="TIKI DSK file:" FontSize="14" FontWeight="SemiBold" 
+                           Foreground="#333333" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBox x:Name="DskPathTextBox" Grid.Column="1" FontSize="13" Padding="6,4" 
+                         VerticalAlignment="Center" IsReadOnly="True" Background="#FAFAFA"
+                         BorderBrush="#CCCCCC" BorderThickness="1"/>
+                <Button Grid.Column="2" Content="Select..." Style="{StaticResource ModernButton}" 
+                        Padding="15,6" Margin="10,0,0,0" Click="SelectDskButton_Click"/>
+            </Grid>
+        </Border>
+        
+        <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="*"/>
@@ -213,6 +240,7 @@
                 </Border>
             </Grid>
         </Border>
+    </Grid>
     </Grid>
     </DockPanel>
 </Window>

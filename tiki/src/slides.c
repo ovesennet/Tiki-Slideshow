@@ -294,8 +294,9 @@ int main(void)
 {
     int i;
 
-    printf("TIKI-100 Slideshow Viewer (C) 2026 ARCTIC RETRO\n");
-    printf("===============================================\n\n");
+    printf("== TIKI-100 Slideshow Viewer (C) 2026 ARCTIC RETRO ==\n");
+    printf("== SPACE=Next Slide, Q=Quit                        ==\n\n");
+    printf("=====================================================\n\n");
     printf("Searching for slides...\n");
 
     find_slides();

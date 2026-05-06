@@ -1,193 +1,115 @@
 # TIKI-100 Slideshow Creator
 
-A complete slideshow system for the TIKI-100 retro computer, consisting of a modern Windows image converter and a CP/M slideshow viewer.
+A complete slideshow system for the TIKI-100 retro computer, consisting of a modern Windows image converter and a native CP/M slideshow viewer.
+
+© 2026 Arctic Retro
 
 ## Overview
 
-This project allows you to convert modern image files (PNG/JPG) into TIKI-100 compatible format and display them on the vintage Norwegian TIKI-100 computer (or emulator).
+Convert modern image files (PNG, JPG, BMP) into TIKI-100 compatible slideshows and display them on the vintage Norwegian TIKI-100 computer or emulator. The Windows application creates a ready-to-use CP/M disk image — no command-line tools required.
 
-## Components
+## Quick Start
 
-### 1. Windows Image Converter (WPF .NET 9)
+1. Run `ImageViewer.exe`
+2. Select a base DSK file (use `workbase.dsk`)
+3. Load an image, choose a graphics mode, click **Convert**, then click **➤** to add to the slideshow
+4. Repeat for more images
+5. Click **Make Slideshow** — saves a `TIKI Slideshow.dsk` file
+6. Boot the DSK in the TIKI-100 emulator and type `SLIDES`
 
-A modern Windows application that converts images to TIKI-100 format.
+## Graphics Modes
 
-**Location:** `src/`
+| Mode | Resolution | Colors | Bits/pixel |
+|------|-----------|--------|------------|
+| 1 | 256×256 | 16 (CGA palette) | 4 |
+| 2 | 512×256 | 4 (grayscale) | 2 |
+| 3 | 1024×256 | 2 (black & white) | 1 |
 
-**Features:**
-- Load PNG/JPG images
-- Convert to three TIKI-100 graphics modes:
-  - 256×256 pixels at 16 colors (with CGA/EGA color palette)
-  - 512×256 pixels at 4 colors (grayscale with dithering)
-  - 1024×256 pixels at 2 colors (black & white with dithering)
-- Aspect ratio preservation with black padding
-- Floyd-Steinberg dithering for 2 and 4 color modes
-- Pixel packing (4-bit, 2-bit, 1-bit per pixel) for authentic TIKI-100 format
-- Preview converted images
-- Build slideshow collections
-- Export as binary files ready for TIKI-100
+All modes produce 32,768 bytes of pixel data (128 bytes/row × 256 rows). Modes 2 and 3 use Floyd-Steinberg dithering. Images are resized with aspect ratio preservation and black padding.
 
-**Technology:**
-- C# .NET 9
-- WPF (Windows Presentation Foundation)
-- Visual Studio 2022 solution: `src/TikiSlideshow.sln`
+## Slideshow Controls
 
-**Projects:**
-- `ImageViewer` - Main WPF application
-- `ImageConverter` - Core conversion library
+| Key | Action |
+|-----|--------|
+| Space | Next slide |
+| Q | Quit to CP/M |
 
-**Build:**
+Slides auto-advance every ~10 seconds and cycle continuously.
+
+## Building from Source
+
+### Prerequisites
+
+- **Windows app**: .NET 9 SDK (or use the pre-built self-contained exe)
+- **Z80 viewer**: [z88dk](https://github.com/z88dk/z88dk) installed at `C:\z88dk`
+- **Emulator**: `tikiemul.exe` (Djupdal TIKI-100 emulator)
+
+### Build
+
 ```powershell
-cd src
-dotnet build TikiSlideshow.sln
-# Or open in Visual Studio 2022
+.\build.ps1          # Builds both slides.com (Z80) and ImageViewer.exe (Windows)
 ```
 
-**Run:**
+### Deploy
+
 ```powershell
-cd src\ImageViewer
-dotnet run
+.\deploy.ps1         # Creates work.dsk, assembles build/ folder, launches emulator
+.\deploy.ps1 -NoLaunch -NoBuild   # Deploy only, no build or emulator launch
 ```
 
-### 2. TIKI-100 Slideshow Viewer (CP/M)
+The `build/` folder contains the distribution:
 
-A CP/M program that runs on the TIKI-100 to display slideshow images.
-
-**Location:** `tiki/src/`
-
-**Features:**
-- Searches for SLIDE*.BIN files on disk
-- Reports number of slideshow files found
-- Written in C, compiled with z88dk for CP/M
-
-**Technology:**
-- C language
-- z88dk compiler toolchain (targets CP/M on TIKI-100)
-- Runs on TIKI-100 CP/M or emulator
-
-**Build:**
-```powershell
-.\build.ps1
 ```
-
-**Deploy to Emulator:**
-```powershell
-.\deploy.ps1
-```
-
-This copies `workbase.dsk` to `work.dsk`, adds `SLIDES.COM`, and launches the TIKI-100 emulator.
-
-**Usage on TIKI-100:**
-```
-A> SLIDES
+build/
+├── ImageViewer.exe     # Windows app (self-contained, no .NET required)
+├── slides.com          # CP/M slideshow viewer
+├── tikiemul.exe        # TIKI-100 emulator
+├── tiki.rom            # TIKI-100 ROM image
+└── workbase.dsk        # Base CP/M disk image
 ```
 
 ## File Format
 
-Slideshow files are saved as `SLIDE001.BIN`, `SLIDE002.BIN`, etc. in the `output` folder.
-
-### Binary Format Structure:
+Slide files (`SLIDE001.BIN`, `SLIDE002.BIN`, ...) use this binary format:
 
 ```
-Header:
-- Byte 0: Image type (1=256×256/16col, 2=512×256/4col, 3=1024×256/2col)
-- Byte 1: Color count (16, 4, or 2)
-- Bytes 2-49: RGB color palette (only for 16-color mode, 3 bytes × 16 colors)
-
-Data:
-- Packed pixel data in TIKI-100 format:
-  - 16 colors: 4 bits/pixel, 2 pixels/byte (32,768 bytes)
-  - 4 colors: 2 bits/pixel, 4 pixels/byte (32,768 bytes)
-  - 2 colors: 1 bit/pixel, 8 pixels/byte (32,768 bytes)
+Offset  Size    Description
+0       1       Image type (1, 2, or 3)
+1       1       Color count (16, 4, or 2)
+2-49    48      RGB palette (type 1 only: 3 bytes × 16 colors)
+2/50    32768   Packed pixel data (LSB-first within each byte)
 ```
 
-Pixel packing follows the TIKI-100 video format specification:
-- Most significant bits = leftmost pixel
-- Sequential rows in memory
-- See: https://www.djupdal.org/tiki/tekniskedok/video.txt
-
-## Workflow
-
-1. **Create Slideshow (Windows)**
-   - Open the Image Viewer application
-   - Load a PNG/JPG image
-   - Select resolution/color mode
-   - Click "Convert" to preview
-   - Click the arrow (➤) button to add to slideshow
-   - Repeat for more images
-   - Click "Make Slideshow" to export
-
-2. **View on TIKI-100**
-   - Copy .BIN files from `output/` folder to TIKI-100 disk
-   - Boot TIKI-100 (or emulator)
-   - Run `SLIDES` command
-
-## Prerequisites
-
-### For Windows Application:
-- .NET 9 SDK
-- Windows 10/11
-- Visual Studio 2022 (optional)
-
-### For TIKI-100 Development:
-- z88dk compiler (installed at `C:\z88dk`)
-- PowerShell
-- TIKI-100 emulator (`tikiemul.exe`)
+Pixel packing is LSB-first to match the TIKI-100 video hardware — pixel 0 occupies the lowest bits of each byte.
 
 ## Project Structure
 
 ```
 Tiki-Slideshow/
-├── src/                      # Windows .NET application
-│   ├── TikiSlideshow.sln    # Visual Studio solution
-│   ├── ImageViewer/         # WPF UI application
-│   └── ImageConverter/      # Core conversion library
-├── tiki/                     # TIKI-100 CP/M program
-│   ├── src/
-│   │   └── slides.c         # Main C source
-│   └── build/               # Compiled output
-├── dsk/                      # Disk images
-│   ├── workbase.dsk         # Base CP/M disk
-│   └── work.dsk             # Working disk (generated)
-├── build.ps1                # Build TIKI program
-├── deploy.ps1               # Deploy to emulator
-├── tikiemul.exe             # TIKI-100 emulator
-├── tikiemul.ini             # Emulator config
-└── tiki.rom                 # TIKI-100 ROM
+├── src/ImageViewer/        # Windows WPF application + image converter
+├── tiki/src/slides.c       # Z80 CP/M slideshow viewer
+├── dsk/workbase.dsk        # Base CP/M 400K disk image
+├── build.ps1               # Build script (Z80 + Windows)
+├── deploy.ps1              # Deploy and distribution script
+├── tikiemul.exe            # TIKI-100 emulator
+└── tiki.rom                # TIKI-100 ROM
 ```
 
-## Color Palette (16-color mode)
+## Technical Details
 
-Standard CGA/EGA palette:
-1. Black (0,0,0)
-2. Blue (0,0,170)
-3. Green (0,170,0)
-4. Cyan (0,170,170)
-5. Red (170,0,0)
-6. Magenta (170,0,170)
-7. Brown (170,85,0)
-8. Light Gray (170,170,170)
-9. Dark Gray (85,85,85)
-10. Light Blue (85,85,255)
-11. Light Green (85,255,85)
-12. Light Cyan (85,255,255)
-13. Light Red (255,85,85)
-14. Light Magenta (255,85,255)
-15. Yellow (255,255,85)
-16. White (255,255,255)
+### TIKI-100 Hardware
 
-## Credits
+- **CPU**: Z80 at 4 MHz, 64 KB RAM
+- **Video**: Bitmap-only, 32,768 bytes VRAM bank-switched via port 0x1C
+- **Disk**: CP/M 2.2, 400K floppy (2KB blocks, 40 tracks, double-sided)
+- **Origin**: Norwegian home/educational computer, early 1980s
 
-- **TIKI-100 Computer**: Norwegian home computer from the early 1980s
-- **Emulator**: Djupdal TIKI-100 emulator
-- **z88dk**: Cross-compiler for Z80-based systems
-- **Arctic Retro**: © 2026
+### CP/M Disk Writer
 
-## License
-
-This project is for educational and retro computing purposes.
+The `CpmDiskWriter` class handles CP/M 2.2 disk image creation directly — adding files with correct directory entries, block allocation, and multi-extent support for files larger than 16 blocks (32 KB).
 
 ## References
 
-- TIKI-100 Video System Documentation: https://www.djupdal.org/tiki/tekniskedok/video.txt
-- z88dk Documentation: https://github.com/z88dk/z88dk
+- [TIKI-100 Video Documentation](https://www.djupdal.org/tiki/tekniskedok/video.txt)
+- [z88dk — Z80 Development Kit](https://github.com/z88dk/z88dk)
+- [Djupdal TIKI-100 Emulator](https://www.djupdal.org/tiki/)

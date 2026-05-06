@@ -391,7 +391,55 @@ if (Test-Path $outputDir) {
 Write-Host ""
 Write-Host "Saved: $WorkDisk" -ForegroundColor Green
 
-# Step 3: Launch emulator
+# Step 3: Assemble distribution build folder
+$DistDir = "$ProjectRoot\build"
+Write-Host ""
+Write-Host "Assembling build folder: $DistDir" -ForegroundColor Cyan
+
+if (-not (Test-Path $DistDir)) { New-Item -ItemType Directory -Path $DistDir | Out-Null }
+
+# Windows app
+$winPublishDir = "$BuildDir\..\build\win"
+$winExe = "$winPublishDir\ImageViewer.exe"
+if (Test-Path $winExe) {
+    Copy-Item $winExe "$DistDir\ImageViewer.exe" -Force
+    Write-Host "  Copied: ImageViewer.exe" -ForegroundColor Green
+} else {
+    Write-Host "  WARNING: ImageViewer.exe not found (run build.ps1 first)" -ForegroundColor Yellow
+}
+
+# Emulator
+if (Test-Path $EmuExe) {
+    Copy-Item $EmuExe "$DistDir\tikiemul.exe" -Force
+    Write-Host "  Copied: tikiemul.exe" -ForegroundColor Green
+} else {
+    Write-Host "  WARNING: tikiemul.exe not found" -ForegroundColor Yellow
+}
+
+# ROM
+$romFile = "$ProjectRoot\tiki.rom"
+if (Test-Path $romFile) {
+    Copy-Item $romFile "$DistDir\tiki.rom" -Force
+    Write-Host "  Copied: tiki.rom" -ForegroundColor Green
+} else {
+    Write-Host "  WARNING: tiki.rom not found" -ForegroundColor Yellow
+}
+
+# Base disk
+if (Test-Path $BaseDisk) {
+    Copy-Item $BaseDisk "$DistDir\workbase.dsk" -Force
+    Write-Host "  Copied: workbase.dsk" -ForegroundColor Green
+} else {
+    Write-Host "  WARNING: workbase.dsk not found" -ForegroundColor Yellow
+}
+
+# slides.com
+if (Test-Path $comFile) {
+    Copy-Item $comFile "$DistDir\slides.com" -Force
+    Write-Host "  Copied: slides.com" -ForegroundColor Green
+}
+
+# Step 4: Launch emulator
 if (-not $NoLaunch) {
     if (-not (Test-Path $EmuExe)) {
         Write-Host "WARNING: Emulator not found at $EmuExe" -ForegroundColor Yellow
